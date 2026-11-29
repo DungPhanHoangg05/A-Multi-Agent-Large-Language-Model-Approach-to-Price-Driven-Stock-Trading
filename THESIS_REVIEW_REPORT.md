@@ -93,3 +93,17 @@ Quy ước của kho lưu nguồn khóa luận và PDF dưới dạng tệp cụ
 | Vì sao báo ước lượng điểm mà thiếu dải đồng thời? | Hai lần v3 và Common đổi vai ở mốc VNM triệt tiêu sau khi lấy trung bình lượt. Độ lệch chuẩn bootstrap của một chênh lệch bằng 0 khiến phép chuẩn hóa đồng thời 20 thành phần không xác định. |
 | Ghép cặp đã kiểm soát những khác biệt nào giữa hai lần gọi mô hình? | Cố định mã, ngày và báo cáo đầu nguồn trong cùng nghiên cứu. Lịch thực thi thực tế, phiên bản phục vụ và việc thay đồng thời nhiều thành phần khi so Groq/Luna vẫn giới hạn diễn giải. |
 | Người khác có thể tái lập đến bước nào? | Có thể tính lại nhãn, chỉ tiêu và số lượt đổi từ các hiện vật tương ứng. Một lần gọi mới còn phụ thuộc dữ liệu, cấu hình và mô hình mà nhà cung cấp phục vụ. |
+
+## Đối chiếu slide bảo vệ và lời thoại
+
+[Bộ slide bảo vệ](Thesis.pptx) gồm 25 trang chiếu. [Lời thoại](Thesis-script-10min.docx) gồm sáu trang, có mốc giờ và gợi ý chỉ hình tương ứng với ghi chú diễn giả của từng slide. Khung 10 phút được phân bổ theo độ dài phần nói và thời gian chuyển trang. Thời lượng thực tế phụ thuộc vào tốc độ nói và khoảng dừng của tác giả.
+
+| Mức | Vị trí | Vấn đề và chỉnh sửa |
+|---|---|---|
+| P1 | Slide 5, 14–15 | Làm rõ việc dùng chung báo cáo, tình trạng thiếu điểm tin trong đánh giá bổ sung và ý nghĩa của ba lượt lặp. Nêu lý do hai chỉ tiêu toàn mẫu chưa tính được và phân biệt 96 mốc có nhãn với 90 mốc thuộc 45 tài khoản đủ chu kỳ. |
+| P1 | Slide 16–22 | Tách kết quả nghiên cứu thành phần, nghiên cứu ngữ cảnh ban đầu và đánh giá bổ sung. Làm rõ đường đi từ 189 phản hồi mới đến ba lượt đổi tại cùng mốc HVN. Bổ sung điểm Brier của teacher và student trên cùng 66 mốc trong nghiên cứu ban đầu. |
+| P2 | Slide 4, 7, 10, 16–19, 22 | Chuẩn hóa tên cấu hình, tên chỉ tiêu và đơn vị. Chỉnh độ rộng cột ngày, thay bốn sơ đồ thu nhỏ trên slide 10 bằng phần so sánh có thể đọc khi chiếu. Giữ tham chiếu đến sơ đồ đầy đủ của khóa luận. |
+| P2–P3 | Slide 5, 14, 17, 19 và 21 | Cập nhật Hình 4.1, ảnh Thuật toán 1 ở trang 21 và các biểu đồ 5.3, 5.2 từ bản khóa luận sau biên tập. Trình bày hai ca HVN/MWG cùng kết quả kiểm tra xác suất của nghiên cứu ban đầu. |
+| P2 | Toàn bộ lời thoại và ghi chú diễn giả | Rút phần đọc lại bảng, bổ sung câu chuyển giữa ba nghiên cứu và phân bổ lại mốc giờ từ 00:00 đến 10:00. |
+
+Đã mở và xuất đủ 25 slide bằng PowerPoint và sáu trang lời thoại bằng Word. Đã kiểm tra bố cục bản xuất, thứ tự trình chiếu, nội dung từng mục lời thoại và ghi chú tương ứng. Tám dòng kết quả của slide 18 khớp sáu cột số liệu trong Bảng 5.4 của khóa luận. Lượt biên tập này chỉ thay đổi tài liệu bảo vệ nên không chạy lại hệ thống giao dịch.
