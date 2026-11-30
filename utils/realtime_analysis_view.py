@@ -16,16 +16,25 @@ from core.serving_registry import LABELS, MAIN_IDS
 from core.serving_live.catalog import CATALOG
 
 METHODS = {
-    'bayesian_v1': ('Truy xuất tối đa ba chu kỳ đã đóng của cùng mã trong chế độ thị trường hiện tại, đưa prior Bayesian vào Decision.',
-                    'Retrieve up to three matured cycles for the same symbol and current market regime; supply Bayesian priors to Decision.'),
-    'C2': ('Kiểm tra chất lượng và support của bằng chứng lịch sử trước khi đưa thống kê và ví dụ có điều kiện vào Decision.',
-           'Check evidence quality and support before supplying conditional statistics and examples to Decision.'),
-    'A_tp_pool': ('Tách các chu kỳ cùng tín hiệu Trend/Pattern khỏi nhóm nền để tính thống kê có điều kiện cho Decision.',
-                  'Separate cycles with matching Trend/Pattern signals from the background pool to compute conditional evidence for Decision.'),
-    'B_semantic': ('Chọn bằng chứng lịch sử theo độ tương đồng ngữ nghĩa/tín hiệu và kiểm tra support trước khi bổ sung cho Decision.',
-                   'Select historical evidence by semantic/signal similarity and check support before supplying it to Decision.'),
-    'MT_BICL': ('Tạo Fact Anchor từ dữ kiện tại thời điểm phân tích, kết hợp context đa nhiệm và student đã đóng băng; policy quyết định chấp nhận hay bypass đề xuất sửa.',
-                'Build a Fact Anchor from point-in-time facts and combine multi-task context with the frozen student; policy accepts or bypasses the proposed revision.'),
+    'bayesian_v1': ('Xem các giao dịch đã kết thúc của cùng mã trong trạng thái thị trường tương tự. Tác nhân quyết định có thể xem tỷ lệ lãi sau phí và tối đa ba ví dụ gần với tín hiệu hôm nay.',
+                    'Looks at completed trades for the same stock in similar market conditions. The decision agent can see the historical rate of profit after costs and up to three examples similar to today’s signals.'),
+    'C2': ('Tìm các giao dịch cũ có cả bốn tín hiệu giống hiện tại: xu hướng, mẫu biểu đồ, Alpha và chỉ báo. Hệ thống chỉ gửi thống kê hoặc ví dụ đạt ngưỡng kiểm tra.',
+           'Looks for past trades matching all four current signals: trend, chart pattern, alpha and indicators. It sends only statistics or examples that pass its checks.'),
+    'A_tp_pool': ('Để có thêm trường hợp cho phần thống kê, hệ thống chỉ yêu cầu khớp xu hướng và mẫu biểu đồ. Các ví dụ cụ thể vẫn phải qua bộ lọc riêng.',
+                  'To give the statistics more cases to draw on, this version matches only trend and chart pattern. Individual examples still go through a separate filter.'),
+    'B_semantic': ('Dùng cùng cách chọn và tính như C2. Tác nhân quyết định nhận cách diễn đạt rõ hơn về số trường hợp, tỷ lệ và độ bất định.',
+                   'Uses the same selection and calculations as C2. It gives the decision agent a clearer description of the counts, rates and uncertainty.'),
+    'MT_BICL': ('Trước hết, hệ thống kiểm tra các dữ kiện như giá so với SMA20 và MACD so với đường tín hiệu để lập quyết định tham chiếu. Sau đó, hệ thống dùng các nhóm giao dịch cũ để ước tính lợi ích sau phí của việc đổi quyết định.',
+                'First, the system checks facts such as price versus its 20-session average and MACD versus its signal line to establish a reference decision. It then uses groups of past trades to estimate whether a change could pay off after costs.'),
+}
+
+# Ví dụ đối chiếu từ predictions.csv của lần đầu và predictions.json của lần bổ sung.
+HISTORICAL_CASES = {
+    'bayesian_v1': ('FPT', '2026-09-23', 'earlier', 3, -4.16),
+    'C2': ('VNM', '2025-10-01', 'followup', 0, -0.86),
+    'A_tp_pool': ('VNM', '2025-10-01', 'followup', 0, -0.86),
+    'B_semantic': ('VNM', '2025-10-01', 'followup', 0, -0.86),
+    'MT_BICL': ('MBB', '2026-07-01', 'earlier', 3, -2.62),
 }
 
 
@@ -132,11 +141,11 @@ def _saved_prior_statistics(trace: dict, evidence: dict, sent: bool) -> dict | N
                         for group in ('conditional','background')})
             row.update(posterior=metric['posterior_mean'], interval=metric['credible_interval'])
         rows.append(row)
-    groups = conditional['groups'] if conditional is not None else {}
+    groups = (conditional or {}).get('groups') or {}
     return {'conditional':conditional is not None,
             'population_count':len(trace['population_ids']) if 'population_ids' in trace else archived.get('population_count'),
-            'conditional_count':archived.get('conditional_count', len(groups.get('conditional', ()))),
-            'background_count':archived.get('background_count', len(groups.get('background', ()))),
+            'conditional_count':archived.get('conditional_count', len(groups['conditional']) if 'conditional' in groups else None),
+            'background_count':archived.get('background_count', len(groups['background']) if 'background' in groups else None),
             'rows':rows,
             'example_reasons':gate.get('examples_reason_codes', [])}
 
@@ -160,6 +169,25 @@ def _historical_examples(trace: dict, evidence: dict, projection: dict) -> list[
                          'exit_date':record.get('exit_date'),
                          'net_return':f'{value:+.2f}%' if value is not None else record.get('prompt_return')})
     return examples
+
+
+def _bicl_coverage(trace: dict, stats: dict | None, examples: list[dict], sent: bool,
+                   branch: dict, wire: dict, *, multitask: bool) -> dict:
+    """Phân biệt các mẫu đã xét với bằng chứng thực tế được dùng ở bước quyết định."""
+    if multitask:
+        utility = branch.get('utility') or {}
+        projection = branch.get('projection') or {}
+        return {'mode': 'reviewed' if sent and branch.get('eligible') is True else 'unverified',
+                'group_count': len(projection['summary']) if 'summary' in projection else None,
+                'gains': utility.get('gain_count'), 'losses': utility.get('loss_count'),
+                'delta': wire.get('q10_delta_U_net_fraction')}
+    metrics = sum(metric['in_prompt'] and (metric.get('posterior') is not None or metric['rate'] is not None)
+                  for metric in (stats or {}).get('rows', ()))
+    selected = len(examples) if sent else 0
+    mode = ('both' if metrics and selected else 'statistics' if metrics else
+            'examples' if selected else 'recorded' if sent else 'unverified')
+    return {'mode': mode, 'closed_count': trace.get('eligible_count'),
+            'metrics_sent': metrics, 'examples_sent': selected}
 
 
 def project(data: dict, language: str, *, articles: list[dict] | None = None, variant: str | None = None) -> dict:
@@ -242,32 +270,38 @@ def project(data: dict, language: str, *, articles: list[dict] | None = None, va
         aux = detail['context'].get('aux') or {}
         evidence = trace.get('evidence') or trace.get('retrieval') or {}
         prefix = (trace.get('request') or {}).get('prefix')
-        statistics = _saved_prior_statistics(trace, evidence, row['raw_prediction'] is not None and
-                                             bool(prefix or trace.get('retrieval')))
+        used_reference = row['executed_id'] != variant
+        sent = row['raw_prediction'] is not None and not used_reference
+        prior_sent = sent and bool(prefix or trace.get('retrieval'))
+        statistics = _saved_prior_statistics(trace, evidence, prior_sent)
         branch = aux.get('branch') or {}
         mt_projection = branch.get('projection') or {}
-        reasons = [value for value in (trace.get('reason'),row.get('fallback_reason'),row.get('bypass_reason'),detail['policy'].get('reason')) if value]
-        fallback = row['executed_id'] != variant
-        baseline = next((item['final_prediction'] for item in data['rows'] if item['requested_id']=='original_common'),None)
+        policy = detail['policy']
+        wire = policy.get('wire') or policy
+        fallback = next((item for item in (trace.get('reason'), row.get('fallback_reason'), row.get('bypass_reason')) if item), None)
+        multitask = variant == 'MT_BICL'
+        reference = wire.get('anchor_action') if multitask else next(
+            (item['final_action'] for item in data['rows'] if item['requested_id'] == 'original_common'
+             and item['point_id'] == point and item['repeat'] == row['repeat']), None)
+        examples = _historical_examples(trace, evidence, mt_projection)
+        coverage = _bicl_coverage(trace, statistics, examples, sent if multitask else prior_sent,
+                                  branch, wire, multitask=multitask)
+        regime = evidence.get('current_regime') or evidence.get('metadata', {}).get('current_regime')
+        if regime is None and prefix:
+            match = re.search(r'\bR=(BULL|BEAR|CHOPPY|CONSOLIDATION)\b', prefix)
+            regime = match[1] if match else None
         result['bicl'] = {'method':METHODS[variant][int(language=='en')],
-            'status':(('Không áp dụng đề xuất riêng; dùng ' if fallback else 'Đã xử lý bằng ') if language!='en' else
-                      ('Separate proposal not applied; using ' if fallback else 'Processed with '))+LABELS[row['executed_id']][int(language=='en')],
-            'reason':' · '.join(dict.fromkeys(reasons)), 'raw':row['raw_prediction'], 'final':row['final_prediction'],
+            'reason':(policy.get('reason') or wire.get('reason') or fallback) if multitask else fallback,
+            'used_reference':used_reference, 'coverage':coverage, 'case':HISTORICAL_CASES[variant],
+            'raw':row['raw_prediction'],
             'action':row['final_action'],'cutoff':row['as_of_date'],'captured_at':result['analysis_captured_at'],
-            'baseline':baseline,
-            'application_note':(('Support hoặc policy không cho áp dụng đề xuất riêng; quyết định cuối được giữ từ nhánh thực thi ghi dưới đây.' if fallback else
-                                 'Ngữ cảnh đã được xử lý theo phương pháp đã chọn; quyết định cuối và lý do bên trên lấy từ phản hồi/policy đã lưu.') if language!='en' else
-                                ('Support or policy prevented a separate proposal; the final decision comes from the executed branch below.' if fallback else
-                                 'Context was processed by the selected method; the final decision and reasoning above come from the recorded reply and policy.')),
-            'examples':_historical_examples(trace, evidence, mt_projection),
-            'regime':evidence.get('current_regime') or evidence.get('metadata',{}).get('current_regime'),
+            'reference':reference,'examples':examples,'regime':regime,
             'statistics':statistics,
             'groups':[{key:group.get(key) for key in ('n','wins','mean_r_net_fraction')}
                        for group in mt_projection.get('summary', [])],
             'facts':{key:value for key,value in (aux.get('packet') or {}).get('numeric',{}).items()
                      if key in ('close','sma20','macd','signal')}}
     if result.get('bicl'):
-        result['ui_bicl_views']={lang:{'method':METHODS[variant][index],
-            'status':(('Executed version: ' if index else 'Phiên bản thực thi: ')+LABELS[row['executed_id']][index]),
-            'application_note':('Context and policy below come from the recorded analysis.' if index else 'Ngữ cảnh và policy bên dưới lấy từ kết quả phân tích đã lưu.')} for index,lang in enumerate(('vi','en'))}
+        result['ui_bicl_views']={lang:{'method':description}
+                                 for lang,description in zip(('vi','en'), METHODS[variant])}
     return result

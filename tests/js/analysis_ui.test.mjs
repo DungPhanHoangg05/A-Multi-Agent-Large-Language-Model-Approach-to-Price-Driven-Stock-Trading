@@ -104,7 +104,8 @@ test('So sánh lịch sử dùng backtest đúng một ngày và dừng khi pref
 test('Bảng so sánh giữ thứ tự chọn, hiện fallback và chỉ tính chênh lệch khi đủ P&L', () => {
   const data=structuredClone(fixture.data);
   const config={...fixture.config,source:'history',language:'en',messages:{...fixture.config.messages,
-    same_decision:'Same final decision', different_decisions:'Different final decisions', fallback:'Uses fallback.',
+    same_decision:'Same final decision', different_decisions:'Different final decisions',
+    bicl_using_common:'This run reused the common baseline decision.',
     delta_return:'P&L difference',percentage_points:'percentage points',net_return:'Net P&L',
     no_outcome:'No verified execution outcome.',no_own_proposal:'No separate proposal'}};
   const request=data.identity.request;
@@ -119,7 +120,7 @@ test('Bảng so sánh giữ thứ tự chọn, hiện fallback và chỉ tính c
   view.render(data);
   assert.match(node('compare-summary').textContent,/Same final decision/);
   assert.match(node('compare-outcome-note').textContent,/No verified execution/);
-  assert.match(node('compare-cards').children[0].textContent,/No separate proposal.*Uses fallback.*Saved English fallback/);
+  assert.match(node('compare-cards').children[0].textContent,/No separate proposal.*reused the common baseline.*Saved English fallback/);
   assert.match(node('compare-cards').children[0].children[0].textContent,/C2/);
   assert.match(node('compare-cards').children[0].children.at(-1).href,/source=history&report=C2&lang=en/);
   assert.match(node('compare-cards').children[1].children.at(-1).href,/source=history&report=original_fix&lang=en/);
@@ -222,7 +223,8 @@ test('Sáu bản chính và hai dependency, raw/final/CASH riêng; null không t
   assert.match(node('shared-reports').textContent,/profile gốc \(native\)/);
   assert.match(node('shared-reports').textContent,/Alpha common synthetic/);
   assert.match(node('shared-reports').textContent,/10³ VND/);
-  assert.match(node('decision-cards').children[1].textContent,/FALLBACK_ORIGINAL/);
+  assert.match(node('decision-cards').children[1].textContent,/dùng lại quyết định của hệ tham chiếu chung/);
+  assert.doesNotMatch(node('decision-cards').children[1].textContent,/FALLBACK_ORIGINAL/);
   assert.match(node('decision-cards').textContent,/CASH/); assert.match(node('decision-cards').textContent,/NOT_EVALUATED/);
   assert.doesNotMatch(node('decision-cards').textContent,/0\.0000%/);
   assert.match(node('job-progress').textContent,/8\/8/); assert.equal(node('resume-job').disabled,true);
