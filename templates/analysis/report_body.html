@@ -127,8 +127,6 @@
             </div>
             {% endif %}
 
-            {% if results.bicl %}{% include 'analysis/bicl.html' %}{% endif %}
-
             <!-- Tác tử Chỉ báo / Indicator agent -->
             <div class="agent-panel" style="margin-top:2rem;">
                 <div class="agent-panel-header">
@@ -468,6 +466,8 @@
                     </div>
                 </div>
             </div>
+
+            {% if results.bicl %}{% include 'analysis/bicl.html' %}{% endif %}
 
             <!-- Nút quay lại / Back button -->
             <div style="text-align:center;margin-top:1.5rem;">

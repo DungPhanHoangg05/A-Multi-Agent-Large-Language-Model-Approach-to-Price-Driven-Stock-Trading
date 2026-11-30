@@ -1,23 +1,63 @@
-<div class="agent-panel bicl-panel">
+{% set bicl = results.bicl %}
+{% set mt = results.analysis_version_id == 'MT_BICL' %}
+{% set actions = {'LONG': A.bicl_long, 'SHORT': A.bicl_cash, 'CASH': A.bicl_cash} %}
+{% set reason = A.get('bicl_reason_' ~ bicl.reason) %}
+{% set stats = bicl.statistics %}
+{% set coverage = bicl.coverage %}
+{% set mode = coverage.mode %}
+{% set reference_label = A.bicl_anchor_reference if mt and bicl.reason != 'ANCHOR_INVALID_USE_ORIGINAL' else A.bicl_common_reference %}
+<section class="agent-panel bicl-panel" aria-labelledby="bicl-title">
   <div class="agent-panel-header">
-    <div class="agent-icon-wrap agent-icon-purple"><i class="fas fa-brain"></i></div>
-    <div><div class="agent-title">{{ A.bicl_title }}</div><div class="agent-subtitle">{{ results.analysis_version }}</div></div>
+    <div><div class="agent-title" id="bicl-title">{{ A.bicl_title }}</div><div class="agent-subtitle">{{ results.analysis_version }}</div></div>
   </div>
   <div class="agent-panel-body">
-    <p>{{ results.bicl.method }}</p>
     <h4>{{ A.bicl_policy }}</h4>
-    <p>{{ results.bicl.application_note }}</p>
-    <p>{{ results.bicl.status }} · {{ results.bicl.reason }}</p>
-    <p>{{ A.bicl_raw }}: {{ results.bicl.raw if results.bicl.raw is not none else A.na }} → <strong>{{ results.bicl.final }}</strong> · {{ results.bicl.action }}</p>
-    {% if results.bicl.baseline %}<p>{{ A.bicl_baseline }}: {{ results.bicl.baseline }} → {{ results.bicl.final }}</p>{% endif %}
-    <h4>{{ A.bicl_context }}</h4>
-    <p>{{ results.asset_name }} · {{ results.bicl.cutoff }} · {{ results.bicl.captured_at }}</p>
-    {% if results.bicl.regime %}<p>{{ A.bicl_regime }} · {{ results.bicl.regime }}</p>{% endif %}
-    {% set stats = results.bicl.statistics %}
-    <details{% if stats or results.bicl.groups or results.bicl.examples %} open{% endif %}>
-      <summary>{{ A.bicl_facts if results.analysis_version_id == 'MT_BICL' else A.bicl_prior }}</summary>
+    <div class="bicl-impact">
+      {% if mode == 'both' %}<p><strong>{{ A.bicl_evidence_both|format(coverage.metrics_sent, coverage.examples_sent) }}</strong></p>
+      {% elif mode == 'statistics' %}<p><strong>{{ A.bicl_evidence_statistics|format(coverage.metrics_sent) }}</strong></p>
+      {% elif mode == 'examples' %}<p><strong>{{ A.bicl_evidence_examples|format(coverage.examples_sent) }}</strong></p>
+      {% elif mode == 'reviewed' %}<p><strong>{{ A.bicl_evidence_reviewed }}</strong></p>
+      {% elif mode == 'recorded' %}<p><strong>{{ A.bicl_used }}</strong></p>
+      {% elif bicl.used_reference %}<p><strong>{{ A.bicl_evidence_none }}</strong></p>
+      {% elif not reason %}<p><strong>{{ A.bicl_unknown_run }}</strong></p>{% endif %}
+      {% if mode == 'statistics' and 'NO_QUALIFIED_EXAMPLES' in stats.example_reasons %}<p>{{ A.bicl_no_qualified_examples }}</p>{% endif %}
+      {% if reason %}<p>{{ reason }}</p>{% endif %}
+      {% if bicl.used_reference and not mt %}<p>{{ A.bicl_using_common }}</p>
+      {% elif bicl.reference and not reason %}<p>{{ A.bicl_same if actions.get(bicl.reference) == actions.get(bicl.action) else A.bicl_different }}</p>{% endif %}
+      <dl class="bicl-decision">
+        {% if bicl.reference %}<div><dt>{{ reference_label }}</dt><dd>{{ actions.get(bicl.reference, A.na) }}</dd></div>{% endif %}
+        <div><dt>{{ A.bicl_raw }}</dt><dd>{{ actions.get(bicl.raw, A.bicl_no_proposal) }}</dd></div>
+        <div><dt>{{ A.bicl_decision_code }}</dt><dd><strong>{{ actions.get(bicl.action, A.na) }}</strong></dd></div>
+      </dl>
+    </div>
+    {% if not mt and (coverage.closed_count is not none or stats and stats.population_count is not none) %}
+      <dl class="bicl-decision">
+        {% if coverage.closed_count is not none %}<div><dt>{{ A.bicl_closed_count }}</dt><dd>{{ coverage.closed_count }}</dd></div>{% endif %}
+        {% if stats and stats.population_count is not none %}<div><dt>{{ A.bicl_population }}</dt><dd>{{ stats.population_count }}</dd></div>{% endif %}
+        {% if stats and stats.conditional and stats.conditional_count is not none %}<div><dt>{{ A.bicl_matched_count }}</dt><dd>{{ stats.conditional_count }}</dd></div>{% endif %}
+      </dl>
+    {% endif %}
+    {% if stats and not mt %}
+      {% for win in stats.rows if win.id == 'win_rate_long' and win.in_prompt %}
+        {% set count = win.conditional if stats.conditional else win.population %}
+        {% if count and count != '0/0' %}<p>{{ A.bicl_win_example|format(count) }}</p>{% endif %}
+      {% endfor %}
+    {% elif mt %}
+      {% if coverage.gains is not none and coverage.losses is not none %}
+        <p>{{ A.bicl_mt_sample|format(coverage.gains, coverage.losses) }}</p>
+      {% endif %}
+      {% if coverage.delta is not none %}
+        <p>{{ A.bicl_mt_delta|format('%+.2f%%'|format(coverage.delta * 100)) }}</p>
+      {% endif %}
+    {% endif %}
+    <h4>{{ A.bicl_search }}</h4>
+    <p>{{ bicl.method }}</p>
+    <details>
+      <summary>{{ A.bicl_facts if mt else A.bicl_prior }}</summary>
+      <p>{{ results.asset_name }} · {{ bicl.cutoff }}{% if bicl.captured_at %} · {{ bicl.captured_at }}{% endif %}</p>
+      {% if bicl.regime %}<p>{{ A.bicl_regime }} · {{ A.get('bicl_regime_' ~ bicl.regime|lower, bicl.regime) }}</p>{% endif %}
       {% if stats %}
-        <p>{{ A.bicl_population }} · {{ stats.population_count }} {{ A.bicl_cycles }}{% if stats.conditional %} · {{ A.bicl_conditional }} · {{ stats.conditional_count }} · {{ A.bicl_background }} · {{ stats.background_count }}{% endif %}</p>
+        {% if stats.conditional and stats.background_count is not none %}<p>{{ A.bicl_background }} · {{ stats.background_count }} {{ A.bicl_cycles }}</p>{% endif %}
         <div class="report-table"><table>
           <thead><tr>
             <th scope="col">{{ A.bicl_metric }}</th>
@@ -41,7 +81,7 @@
               <td{% if row.conditional == '0/0' %} title="{{ A.bicl_no_support }}"{% endif %}>{{ row.conditional }}</td>
               <td>{{ row.background }}</td>
               <td>{{ '%.1f%%'|format(row.posterior * 100) if row.posterior is not none else A.na }}</td>
-              <td>{% if row.interval %}{{ '%.1f%%–%.1f%%'|format(row.interval.lower * 100, row.interval.upper * 100) }}{% else %}{{ A.na }}{% endif %}</td>
+              <td>{% if row.interval %}{{ '%.1f%% - %.1f%%'|format(row.interval.lower * 100, row.interval.upper * 100) }}{% else %}{{ A.na }}{% endif %}</td>
               {% else %}
               <td>{{ '%.1f%%'|format(row.rate * 100) if row.rate is not none else A.na }}</td>
               {% endif %}
@@ -84,5 +124,19 @@
         {% endif %}
       {% endif %}
     </details>
+    {% set case_symbol, case_date, case_source, case_count, case_return = bicl.case %}
+    <details class="bicl-example">
+      <summary>{{ A.bicl_case_title }}</summary>
+      <p>{{ case_symbol }} · {{ case_date }} · {{ A['bicl_case_' ~ case_source] }}</p>
+      <dl class="bicl-decision">
+        <div><dt>{{ A.bicl_anchor_reference if mt else A.bicl_common_reference }}</dt><dd>{{ A.bicl_long }}</dd></div>
+        <div><dt>{{ A.bicl_decision_code }}</dt><dd>{{ A.bicl_cash }}</dd></div>
+      </dl>
+      {% if mt %}<p>{{ A.bicl_case_mt }}</p>
+      {% elif case_count %}<p>{{ A.bicl_case_examples|format(case_count) }}</p>
+      {% else %}<p>{{ A.bicl_case_stats }}</p>{% endif %}
+      <p>{{ A.bicl_case_outcome|format('%+.2f%%'|format(case_return)) }}</p>
+      <p>{{ A.bicl_case_note }} <a href="/experiments?lang={{ LANG }}">{{ A.research }}</a></p>
+    </details>
   </div>
-</div>
+</section>

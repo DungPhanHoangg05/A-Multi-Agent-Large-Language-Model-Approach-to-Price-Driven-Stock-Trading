@@ -2,6 +2,11 @@
 .bicl-panel {margin-top:1.5rem}
 .bicl-panel p {line-height:1.65;overflow-wrap:anywhere}
 .bicl-panel summary {cursor:pointer;font-weight:650;padding:.7rem 0}
+.bicl-decision {display:flex;flex-wrap:wrap;gap:.65rem 1.5rem;margin:1rem 0}
+.bicl-decision dt {font-size:.9rem}
+.bicl-decision dd {margin:.2rem 0 0}
+.bicl-impact {border-inline-start:3px solid #8b5cf6;padding:.15rem 1rem;margin:.7rem 0}
+.bicl-example {margin-top:.45rem}
 .report-table {overflow-x:auto;max-width:100%}
 .auto-beautify p {overflow-wrap:anywhere}
 .report-table {margin:1rem 0;border:1px solid #e2e8f0;border-radius:10px}
