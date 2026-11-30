@@ -27,12 +27,17 @@ class DailyProjection(unittest.TestCase):
         result = project(data,'vi')
         self.assertEqual(result['final_decision']['decision'],'SHORT')
         self.assertIn('FALLBACK_ORIGINAL',result['bicl']['reason'])
-        self.assertIn('Baseline chung',result['bicl']['status'])
+        self.assertTrue(result['bicl']['used_reference'])
         self.assertIn('Báo cáo synthetic',result['alpha_analysis'])
         self.assertIn('Alpha common synthetic',result['common_alpha_analysis'])
         self.assertIsNone(result['bicl']['raw'])
         self.assertEqual(original['rows'],data['rows'])
         self.assertEqual(result['sentiment_data'],{})
+        with self.web.app.test_request_context('/output?lang=vi'):
+            html = self.web.render_localized('output.html',results=result).get_data(as_text=True)
+        self.assertIn('Lượt này dùng lại quyết định của hệ tham chiếu chung.',html)
+        self.assertIn('Lượt này không đưa bằng chứng lịch sử vào quyết định.',html)
+        self.assertNotIn('FALLBACK_ORIGINAL',html)
 
     def test_model_html_remains_escaped_and_historical_example_hides_episode_id(self) -> None:
         data = self.data(); point = next(iter(data['snapshots']))
@@ -58,7 +63,7 @@ class DailyProjection(unittest.TestCase):
         point = next(iter(data['snapshots']))
         detail = data['policy_details'][f'forecast/{point}/r0/A_tp_pool']
         prefix = 'Win=4/12→0.36[0.15,0.60]; k=0'
-        trace = {'request':{'prefix':prefix},'population_ids':list(range(62)),
+        trace = {'request':{'prefix':prefix},'population_ids':list(range(62)),'eligible_count':211,
                  'selected_ids':[],'counts':{'win_rate_long':{'numerator':25,'denominator':62,'rate':25/62},
                     'bull_trap_rate':{'numerator':9,'denominator':19,'rate':9/19}},
                  'conditional':{'groups':{'conditional':list(range(12)),'background':list(range(12,62))},
@@ -73,18 +78,28 @@ class DailyProjection(unittest.TestCase):
         detail['context'] = {'trace':trace,'aux':{}}
         original = deepcopy(data)
         result = project(data,'vi')
+        self.assertEqual(result['bicl']['coverage'],{
+            'mode':'statistics','closed_count':211,'metrics_sent':1,'examples_sent':0})
         stats = result['bicl']['statistics']
         self.assertEqual([stats[f'{key}_count'] for key in ('population','conditional','background')],[62,12,50])
         self.assertEqual(result['bicl']['examples'],[])
         self.assertEqual([row['in_prompt'] for row in stats['rows']],[True,False])
         self.assertEqual([row['conditional'] for row in stats['rows']],['4/12','0/0'])
-        for language, heading, no_examples in (
-                ('vi','Prior và thống kê đã truy xuất','Không có ví dụ riêng đạt điều kiện chọn.'),
-                ('en','Retrieved priors and statistics','No individual examples met the selection criteria.')):
+        for language, heading, no_examples, used in (
+                ('vi','Xem số liệu và ví dụ lịch sử','Không có ví dụ riêng đạt điều kiện chọn.',
+                 'Tác nhân quyết định nhận 1 chỉ số thống kê'),
+                ('en','View historical figures and examples','No individual examples met the selection criteria.',
+                 'The decision agent received historical statistics (1 in total).')):
             with self.subTest(language=language), self.web.app.test_request_context('/output?lang='+language):
                 html = self.web.render_localized('output.html',results=result).get_data(as_text=True)
-                for expected in (heading,no_examples,'>25/62<','>4/12<','>21/50<','>35.6%<','>14.9%–59.7%<','>0/0<'):
+                for expected in (heading,no_examples,'>25/62<','>4/12<','>21/50<','>35.6%<','>14.9% - 59.7%<','>0/0<'):
                     self.assertIn(expected,html)
+                panel = html.index('class="agent-panel bicl-panel"')
+                summary = html[panel:html.index('<details>',panel)]
+                for item in ('4/12','>211<','>62<','>12<',used,no_examples):
+                    self.assertIn(item,summary)
+                self.assertLess(html.index('id="trendContent"'),panel)
+                self.assertIn('VNM · 2025-10-01',html)
                 self.assertNotIn('class="bicl-context">{}</pre>',html)
         self.assertEqual(data,original)
 
@@ -117,18 +132,28 @@ class DailyProjection(unittest.TestCase):
         data = self.data()
         data['requested_ids'] = ['MT_BICL']
         point = next(iter(data['snapshots']))
-        data['policy_details'][f'forecast/{point}/r0/MT_BICL']['context']['aux'] = {
+        detail = data['policy_details'][f'forecast/{point}/r0/MT_BICL']
+        detail['policy'] = {'reason':'REJECT_NONPOSITIVE_Q10_DELTA_U',
+                            'wire':{'anchor_action':'LONG','q10_delta_U_net_fraction':-.023}}
+        row = next(item for item in data['rows'] if item['requested_id']=='MT_BICL')
+        row.update(final_action='LONG',final_prediction='LONG')
+        detail['context']['aux'] = {
             'packet':{'point_id':point,'numeric':{'close':50.,'sma20':48.,'macd':-.2,'signal':-.3}},
-            'branch':{'projection':{
+            'branch':{'eligible':True,'utility':{'gain_count':12,'loss_count':7},'projection':{
                 'summary':[{'task':'P1','n':4,'wins':3,'losses':1,'mean_r_net_fraction':.02}],
                 'exemplars':[{'episode_id':'MWG-2025-01-06','task':'P1','r_net_fraction':.045}],
                 'prefix':'MWG:block0021 P1'}}}
         result = project(data,'vi')
+        self.assertEqual(result['bicl']['reference'],'LONG')
+        self.assertEqual(result['bicl']['coverage']['mode'],'reviewed')
         with self.web.app.test_request_context('/output?lang=vi'):
             html = self.web.render_localized('output.html',results=result).get_data(as_text=True)
-        for visible in ('Nhóm lịch sử 1','3/4','50.0000','+4.50%', '2025-01-06'):
+        for visible in ('Nhóm lịch sử 1','3/4','50.0000','+4.50%', '2025-01-06',
+                        'Hệ thống giữ quyết định tham chiếu.','Giữ tiền mặt (CASH)','Mua (LONG)',
+                        'Fact Anchor','12 chu kỳ có lãi và 7 chu kỳ hòa vốn hoặc lỗ','-2.30%',
+                        'MBB · 2026-07-01'):
             self.assertIn(visible,html)
-        for hidden in ('MWG:block0021','MWG-2025-01-06','"task"'):
+        for hidden in ('MWG:block0021','MWG-2025-01-06','"task"','REJECT_NONPOSITIVE_Q10_DELTA_U'):
             self.assertNotIn(hidden,html)
 
     def test_incomplete_compare_or_other_timeframes_cannot_masquerade_as_daily_result(self) -> None:
@@ -242,7 +267,7 @@ class DailyProjection(unittest.TestCase):
                 self.assertIn('decision-short',raw); self.assertIn('>45</div>',raw)
                 self.assertIn('Không có bài đủ điều kiện',raw)
                 self.assertIn('0.005 × C',raw)
-                self.assertIn('BICL đã được áp dụng' if variant == 'C2' else 'Bản nghiên cứu',raw)
+                self.assertIn('BICL đã dùng lịch sử' if variant == 'C2' else 'Bản nghiên cứu',raw)
                 self.assertIn('/api/serving/live/v1/jobs/'+data['run_id']+'/export',raw)
                 self.assertNotIn('/api/images/',raw)
                 self.assertIn('id="job-status-panel"',client.get(path+'&presentation=details').get_data(as_text=True))

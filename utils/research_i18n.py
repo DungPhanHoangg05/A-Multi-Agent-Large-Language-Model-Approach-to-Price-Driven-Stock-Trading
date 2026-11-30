@@ -55,7 +55,7 @@ TEXT = {
     "export_note": ("JSON/CSV có units, support, provenance. Export chi tiết lấy mọi hàng khớp, không chỉ trang đang xem.",
                     "JSON/CSV include units, support and provenance. Detail exports contain all matches, beyond the visible page."),
     "provenance": ("Nguồn, coverage và giới hạn", "Provenance, coverage and limitations"),
-    "na": ("NA — mẫu số không xác định hoặc dữ liệu không được ghi", "NA — undefined denominator or unrecorded data"),
+    "na": ("NA - mẫu số không xác định hoặc dữ liệu không được ghi", "NA - undefined denominator or unrecorded data"),
     "legacy_notice": ("Kết quả chạy lại phiên bản cũ dùng phương pháp đánh giá tại thời điểm tạo. Nhóm bỏ Alpha được báo cáo riêng.",
                       "Legacy replay results use the evaluation method from the original run. The no-Alpha group is reported separately."),
     "policy": ("Policy", "Policy"), "date": ("Ngày", "Date"), "raw": ("Raw", "Raw"), "action": ("Hành động", "Action"),

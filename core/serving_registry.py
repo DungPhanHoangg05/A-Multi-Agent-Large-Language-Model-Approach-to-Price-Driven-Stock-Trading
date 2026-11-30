@@ -14,9 +14,9 @@ ADVANCED_IDS = ("original_common", "Fact_Anchor")
 LABELS = {
     "original_fix": ("Hệ gốc", "Original"),
     "bayesian_v1": ("Bayesian v1", "Bayesian v1"),
-    "C2": ("Bayesian v2 — C2", "Bayesian v2 — C2"),
-    "A_tp_pool": ("Bayesian A — TP Pool", "Bayesian A — TP Pool"),
-    "B_semantic": ("Bayesian B — Semantic", "Bayesian B — Semantic"),
+    "C2": ("Bayesian v2 - C2", "Bayesian v2 - C2"),
+    "A_tp_pool": ("Bayesian A - TP Pool", "Bayesian A - TP Pool"),
+    "B_semantic": ("Bayesian B - Semantic", "Bayesian B - Semantic"),
     "MT_BICL": ("MT-BICL", "MT-BICL"),
     "original_common": ("Baseline chung", "Common baseline"),
     "Fact_Anchor": ("Fact Anchor", "Fact Anchor"),

@@ -18,7 +18,10 @@ export function renderer(config) {
     field(list,'P&L',row.net_return_pct == null ? text.metric : row.net_return_pct.toFixed(4)+'%');
     node.append(list);
     const detail = data.policy_details?.[`forecast/${row.point_id}/r${repeat}/${id}`];
-    node.append(element('p',text.reason+': '+[row.fallback_reason,row.bypass_reason,detail?.policy?.reason].filter(Boolean).filter((v,i,a) => a.indexOf(v) === i).join(' · ')));
+    const reason=(id==='MT_BICL' ? detail?.policy?.reason : detail?.context?.trace?.reason)
+      ?? row.fallback_reason ?? row.bypass_reason;
+    const explanation=text['bicl_reason_'+reason] ?? (row.executed_id==='original_common' && id!==row.executed_id ? text.bicl_using_common : null);
+    if (explanation) node.append(element('p',explanation));
     const verified = detail?.decision_display?.[config.language];
     const reply = verified ?? (config.language === 'en' ? detail?.display_en ?? detail?.raw_reply : detail?.raw_reply);
     const explanations = [['justification',text.decision_rationale],['evidence_for',verified ? text.decision_verified_facts : text.decision_support],

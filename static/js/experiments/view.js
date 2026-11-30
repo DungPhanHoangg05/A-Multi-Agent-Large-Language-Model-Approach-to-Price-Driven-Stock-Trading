@@ -52,7 +52,7 @@ export function renderer(config) {
     table('detail-rows', data.details.rows.map(row => columns.map(key => key === 'method' ? label(row[key])
       : typeof row[key] === 'number' ? number(row[key], key === 'repeat' ? 0 : 5) : row[key])), text.na);
     const detail = data.details, end = Math.min(detail.offset + detail.rows.length, detail.total);
-    byId('page-info').textContent = detail.total ? `${detail.offset + 1}–${end} / ${detail.total} ${text.rows}` : text.no_rows;
+    byId('page-info').textContent = detail.total ? `${detail.offset + 1}-${end} / ${detail.total} ${text.rows}` : text.no_rows;
     byId('prev').disabled = detail.offset === 0;
     byId('next').disabled = end >= detail.total;
     options('symbol', data.options.symbols); options('fold', data.options.folds);

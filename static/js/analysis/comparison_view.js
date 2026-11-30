@@ -33,18 +33,13 @@ export function comparisonView(config) {
     field(metrics,text.effective,label(config,row.executed_id));
     if (!live) field(metrics,text.net_return,percent(row.net_return_pct));
     card.append(metrics);
-    const reason=chosen?.context?.trace?.reason ?? row.fallback_reason ?? row.bypass_reason;
-    if (reason || row.executed_id!==id) {
-      card.append(element('p',text['reason_'+reason] ?? text.fallback,'serving-muted'));
-    }
     const trace=chosen?.context?.trace ?? {};
-    const groups=chosen?.context?.aux?.branch?.projection?.summary;
-    const context=element('dl');
-    if (Array.isArray(trace.population_ids)) field(context,text.bicl_population,trace.population_ids.length);
-    if (Array.isArray(trace.conditional?.groups?.conditional)) field(context,text.bicl_conditional,trace.conditional.groups.conditional.length);
-    if (Array.isArray(trace.selected_ids)) field(context,text.bicl_examples,trace.selected_ids.length);
-    if (Array.isArray(groups)) field(context,text.bicl_group,groups.length);
-    if (context.children.length) card.append(element('h4',text.bicl_context),context);
+    const reason=(id==='MT_BICL' ? chosen?.policy?.reason : trace.reason) ?? row.fallback_reason ?? row.bypass_reason;
+    const usedHistory=row.raw_prediction!=null && (trace.request?.prefix || trace.retrieval);
+    const explanation=text['bicl_reason_'+reason] ?? text['reason_'+reason]
+      ?? (row.executed_id!==id ? (id==='MT_BICL' ? text.fallback : text.bicl_using_common ?? text.fallback)
+        : usedHistory ? text.bicl_used : null);
+    if (explanation) card.append(element('p',explanation,'serving-muted'));
     // Giữ lời giải thích của đầu ra riêng; khi bỏ qua đề xuất, dùng đúng lượt thực thi đã lưu.
     const reply=chosen?.raw_reply ? chosen : effective;
     const verified=chosen?.decision_display?.[config.language];

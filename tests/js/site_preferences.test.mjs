@@ -16,6 +16,27 @@ test('Theme áp dụng trước paint, nhớ lựa chọn và đồng bộ tab k
   events.storage({key:'qa_theme',newValue:'dark'}); assert.equal(root.dataset.theme,'dark');
 });
 
+test('Gạch dài trong chữ hiển thị đổi thành dấu ngắn, kể cả nội dung nạp sau',() => {
+  let ready,change;
+  const root={nodeType:1,dataset:{},style:{},classList:{add(){}},closest:()=>null};
+  const visible={nodeType:3,parentElement:root,data:'BICL — 6–8 phiên'};
+  const script={nodeType:3,parentElement:{closest:()=>true},data:'{"value":"giữ — nguyên"}'};
+  const document={documentElement:root,getElementById:()=>null,addEventListener:(k,v)=>ready=v,
+    createTreeWalker:()=>{const texts=[visible,script];return {nextNode:()=>texts.shift()};}};
+  const context={document,Node:{TEXT_NODE:3,ELEMENT_NODE:1},NodeFilter:{SHOW_TEXT:4},
+    MutationObserver:class {constructor(callback){change=callback;} observe(){}}};
+  runInNewContext(readFileSync(new URL('../../static/js/site_preferences.js',import.meta.url),'utf8'),context);
+  ready();
+  assert.equal(visible.data,'BICL - 6-8 phiên');
+  assert.equal(script.data,'{"value":"giữ — nguyên"}');
+  const inserted={...visible,data:'Giữ tiền mặt ― CASH'};
+  change([{type:'childList',addedNodes:[inserted]}]);
+  assert.equal(inserted.data,'Giữ tiền mặt - CASH');
+  inserted.data='Lỗ −0.5% — sau phí';
+  change([{type:'characterData',target:inserted}]);
+  assert.equal(inserted.data,'Lỗ −0.5% - sau phí');
+});
+
 globalThis.document={querySelectorAll:()=>[]};
 const {renderStoredReports,switchStoredLanguage}=await import('../../static/js/display_locale.js');
 

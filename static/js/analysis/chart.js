@@ -15,7 +15,7 @@ export function chart(parent, prefix, title, timeframe = '1d') {
     if (text != null) child.textContent = String(text);
     svg.append(child); return child;
   }
-  node('title',{},title+' · Close · '+dates[0]+' — '+dates.at(-1));
+  node('title',{},title+' · Close · '+dates[0]+' - '+dates.at(-1));
   node('polyline',{points:values.map((v,i) => `${65+i*800/(values.length-1)},${180-(v-low)*155/span}`).join(' '),fill:'none',stroke:'#9d1730','stroke-width':2});
   node('text',{x:5,y:28,fill:'#566274','font-size':14},high.toFixed(2));
   node('text',{x:5,y:185,fill:'#566274','font-size':14},low.toFixed(2));
